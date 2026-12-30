@@ -1,7 +1,10 @@
-/* metroid_transform 1.0.0 - makes Metroid (NES, USA) a tall-screen game for the nes_vert core.
+/* vertnes-metroid 1.0.0 - makes Metroid (NES, USA) a tall-screen game for the vertical NES core.
  *
- *   cc -O2 -o metroid_transform metroid_transform.c
- *   ./metroid_transform "Metroid (U).nes" "Metroid (Vert).nes"
+ *   vertnes-metroid                    finds Metroid among the .nes files next to the program
+ *   vertnes-metroid GAME.nes           writes "Metroid (Vertical).nes" next to GAME.nes (or drop the file on the program)
+ *   vertnes-metroid GAME.nes NEW.nes   writes NEW.nes
+ *
+ * Build: cc -O2 -o vertnes-metroid vertnes_metroid.c
  *
  * The game shows one 256x240 room, or two while it scrolls. The tall view is 256x344: 52 lines
  * above and 52 below. Nothing in those lines is copied from leftover video memory:
@@ -13,10 +16,29 @@
  * ROM layout (16 banks of 16 KB): 0-6 original, 7 runtime + tables, 8-14 strips, 15 = the
  * original fixed bank with the hooks below.
  */
+#ifndef _WIN32
+#define _DEFAULT_SOURCE
+#define _DARWIN_C_SOURCE
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <io.h>
+#else
+#include <dirent.h>
+#include <unistd.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
+#endif
 #include "runtime_bin.h"
+
+#define VERSION   "1.0.0"
+#define NEW_NAME  "Metroid (Vertical).nes"
 
 #define PRG0      0x20000u
 #define NAREA     5
@@ -29,7 +51,12 @@ static unsigned char rom[PRG0], out[0x40000];
 static const char *const area_name[NAREA] = { "Brinstar", "Norfair", "Kraid", "Tourian", "Ridley" };
 static const int area_bank[NAREA] = { 1, 2, 4, 3, 5 };   /* in the order of the game's InArea value */
 
-static void die(const char *m) { fprintf(stderr, "ERROR: %s\n", m); exit(1); }
+static int wait_at_end;   /* started by a click or a dropped file: keep the window open */
+static void leave(int code) {
+    if (wait_at_end) { printf("\nPress Enter to close this window.\n"); fflush(stdout); (void)getchar(); }
+    exit(code);
+}
+static void die(const char *m) { fflush(stdout); fprintf(stderr, "ERROR: %s\n", m); leave(1); }
 
 /* ---- reading the original ------------------------------------------------------------- */
 static unsigned rd(int b, unsigned a) { return rom[a < 0xC000u ? (unsigned)b * 0x4000u + a - 0x8000u : 7u * 0x4000u + a - 0xC000u]; }
@@ -109,7 +136,7 @@ static unsigned owners(int x, int y) {
 /* ---- blocks as numbers, and what the area's rooms teach about them --------------------- */
 #define MAXB 256
 static block blk[MAXB]; static int nblk;
-static int V[MAXB][MAXB], H[MAXB][MAXB], N[MAXB], isblank[MAXB], has255[MAXB], lava[MAXB], door[MAXB], ok[MAXB];
+static int V[MAXB][MAXB], H[MAXB][MAXB], N[MAXB], is_blank[MAXB], has255[MAXB], lava[MAXB], door[MAXB], ok[MAXB];
 static int okl[MAXB], nok;
 static int id_of(const block *q) {
     for (int i = 0; i < nblk; i++) if (!memcmp(&blk[i], q, sizeof *q)) return i;
@@ -129,11 +156,11 @@ static void learn(int a) {
         for (int y = 0; y < 15; y++) for (int x = 0; x < 16; x++) g->g[y][x] = id_of(&r.m[y][x]);
         g->dl = r.door_l; g->dr = r.door_r;
     }
-    for (int i = 0; i < nblk; i++) { isblank[i] = 1; has255[i] = 0; for (int q = 0; q < 4; q++) { if (blk[i].t[q] != 0xFF) isblank[i] = 0; else has255[i] = 1; } }
+    for (int i = 0; i < nblk; i++) { is_blank[i] = 1; has255[i] = 0; for (int q = 0; q < 4; q++) { if (blk[i].t[q] != 0xFF) is_blank[i] = 0; else has255[i] = 1; } }
     for (int n = 0; n < nr; n++) {
         groom *g = &G[n];
-        for (int x = 0; x < 16; x++) { g->open_t |= isblank[g->g[0][x]]; g->open_b |= isblank[g->g[14][x]]; }
-        for (int y = 2; y < 13; y++) { g->side_l |= isblank[g->g[y][0]]; g->side_r |= isblank[g->g[y][15]]; }   /* a gap at the very top is no way out */
+        for (int x = 0; x < 16; x++) { g->open_t |= is_blank[g->g[0][x]]; g->open_b |= is_blank[g->g[14][x]]; }
+        for (int y = 2; y < 13; y++) { g->side_l |= is_blank[g->g[y][0]]; g->side_r |= is_blank[g->g[y][15]]; }   /* a gap at the very top is no way out */
         if (!g->used) continue;
         for (int y = 0; y < 15; y++) for (int x = 0; x < 16; x++) { N[g->g[y][x]]++; if (y < 14) V[g->g[y][x]][g->g[y + 1][x]]++; if (x < 15) H[g->g[y][x]][g->g[y][x + 1]]++; }
         for (int x = 0; x < 16; x++) { int c = 0; for (int k = 0; k < 16; k++) c += g->g[14][k] == g->g[14][x]; if (c >= 5) B5[g->g[14][x]]++; }
@@ -159,25 +186,25 @@ static int climbs(int n) {
     const groom *g = &G[n]; int rock = 1;
     if (n == 1) return 1;
     if (g->side_l || g->side_r) return 0;
-    for (int y = 0; y < 15; y++) for (int x = 0; x < 16; x++) rock &= !isblank[g->g[y][x]];
+    for (int y = 0; y < 15; y++) for (int x = 0; x < 16; x++) rock &= !is_blank[g->g[y][x]];
     return g->dl || g->dr || g->open_t || g->open_b || rock;         /* else: a corridor with both ends walled up */
 }
 static int mn(int a, int b) { return a < b ? a : b; }
 
 /* side 0 = above, 1 = below; s[0] is the row next to the room */
 static void fill(int a, int n, int side, int s[4][16]) {
-    const groom *g = &G[n]; const int *e = g->g[side ? 14 : 0], *prev = e; int anyblank = 0, near[MAXB] = { 0 };
+    const groom *g = &G[n]; const int *e = g->g[side ? 14 : 0], *prev = e; int anyblank = 0, close_by[MAXB] = { 0 };
     unsigned seed = (unsigned)(n * 37 + side * 11 + area_bank[a] * 5 + 1) & 255u;
-    for (int x = 0; x < 16; x++) anyblank |= isblank[e[x]];
-    for (int y = side ? 11 : 0; y < (side ? 15 : 4); y++) for (int x = 0; x < 16; x++) near[g->g[y][x]] = 1;
+    for (int x = 0; x < 16; x++) anyblank |= is_blank[e[x]];
+    for (int y = side ? 11 : 0; y < (side ? 15 : 4); y++) for (int x = 0; x < 16; x++) close_by[g->g[y][x]] = 1;
     int wall = okl[0]; long best = -1;
     for (int i = 0; i < nok; i++) { long c = 0; int q = okl[i]; for (int y = 0; y < 15; y++) for (int x = 0; x < 16; x++) c += g->g[y][x] == q; c = V[q][q] ? c * 1000 + V[q][q] : 0; if (c > best) { best = c; wall = q; } }
     for (int k = 0; k < 4; k++, prev = s[k - 1]) for (int x = 0; x < 16; x++) {
         int p = prev[x], w[MAXB], t = 0;
-        if (isblank[p] || lava[p] || anyblank) { s[k][x] = p; continue; }
+        if (is_blank[p] || lava[p] || anyblank) { s[k][x] = p; continue; }
         for (int pass = 0; pass < 3 && !t; pass++) for (int i = 0; i < nok; i++) {
             int q = okl[i], v = side ? V[p][q] : V[q][p], h = 1; w[i] = 0;
-            if (pass < 2 && !near[q]) continue;
+            if (pass < 2 && !close_by[q]) continue;
             if (pass == 0 && x && ok[s[k][x - 1]]) h = mn(H[s[k][x - 1]][q], 12);
             t += w[i] = mn(v, 12) * h;
         }
@@ -222,20 +249,86 @@ static int make_strip(int a, int x, int y, int side, unsigned *id) {
 /* ---- patches in the fixed bank ---------------------------------------------------------- */
 static void patch(unsigned addr, const char *was, int nwas, int op, unsigned to, int nops) {
     unsigned char *p = out + 15u * 0x4000u + addr - 0xC000u;
-    if (memcmp(p, was, (size_t)nwas)) { fprintf(stderr, "ERROR: unexpected code at $%04X\n", addr); exit(1); }
+    if (memcmp(p, was, (size_t)nwas)) { fprintf(stderr, "ERROR: unexpected code at $%04X\n", addr); leave(1); }
     p[0] = (unsigned char)op; p[1] = (unsigned char)to; p[2] = (unsigned char)(to >> 8);
     for (int i = 0; i < nops; i++) p[3 + i] = 0xEA;
 }
 static unsigned crc32(const unsigned char *d, size_t n) { unsigned c = ~0u; while (n--) { c ^= *d++; for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xEDB88320u & (0u - (c & 1u))); } return ~c; }
 
+/* ---- finding the files ---------------------------------------------------------------- */
+static unsigned char hdr[16];
+/* 0 = the right game is in rom[], else why not */
+static const char *read_game(const char *path) {
+    FILE *f = fopen(path, "rb"); size_t h, n;
+    if (!f) return "cannot open this file";
+    h = fread(hdr, 1, 16, f); n = h == 16 ? fread(rom, 1, PRG0, f) : 0; fclose(f);
+    if (h == 16 && !memcmp(hdr, "PK", 2)) return "this is a .zip file; unpack it first and use the .nes file inside";
+    if (h != 16 || memcmp(hdr, "NES\x1A", 4)) return "this is not an NES game file (.nes)";
+    if (n != PRG0) return "this is not Metroid (the file is too short)";
+    if (crc32(rom, PRG0) != 0x70080810u) return "this is not the US version of Metroid, or it was changed. The program needs an unchanged Metroid (USA)";
+    return NULL;
+}
+static int is_nes(const char *n) { size_t l = strlen(n); return l > 4 && n[l - 4] == '.' && (n[l - 3] | 32) == 'n' && (n[l - 2] | 32) == 'e' && (n[l - 1] | 32) == 's'; }
+/* work in the folder the program is in */
+static void go_home(void) {
+#ifdef _WIN32
+    static wchar_t p[32768]; wchar_t *c; DWORD n = GetModuleFileNameW(NULL, p, 32767); p[n] = 0;
+    if (n && (c = wcsrchr(p, L'\\'))) { *c = 0; SetCurrentDirectoryW(p); }
+#else
+    static char p[8192]; char *c; int ok = 0;
+#ifdef __APPLE__
+    { static char q[PATH_MAX]; uint32_t z = sizeof p; if (!_NSGetExecutablePath(p, &z) && realpath(p, q)) { snprintf(p, sizeof p, "%s", q); ok = 1; } }
+#else
+    { ssize_t n = readlink("/proc/self/exe", p, sizeof p - 1); if (n > 0) { p[n] = 0; ok = 1; } }
+#endif
+    if (ok && (c = strrchr(p, '/')) && c != p) { *c = 0; if (chdir(p)) { } }
+#endif
+}
+static int found, seen; static char last[1024]; static const char *last_why;
+static void look_at(const char *n) {
+    if (found || !is_nes(n) || !strcmp(n, NEW_NAME)) return;
+    seen++; last_why = read_game(n); snprintf(last, sizeof last, "%s", n);
+    if (!last_why) { printf("Found %s\n", n); found = 1; }
+}
+static int search(void) {
+#ifdef _WIN32
+    WIN32_FIND_DATAA e; HANDLE d = FindFirstFileA("*.nes", &e);      /* relative, so the folder may have any letters in its name */
+    if (d != INVALID_HANDLE_VALUE) { do look_at(e.cFileName); while (FindNextFileA(d, &e)); FindClose(d); }
+#else
+    DIR *d = opendir("."); struct dirent *e;
+    while (d && (e = readdir(d))) look_at(e->d_name);
+    if (d) closedir(d);
+#endif
+    if (!found && seen == 1) printf("%s: %s.\n", last, last_why);
+    return found;
+}
+
 int main(int argc, char **argv) {
-    unsigned char hdr[16]; FILE *f;
-    if (argc != 3) { fprintf(stderr, "usage: %s \"Metroid (U).nes\" \"Metroid (Vert).nes\"\n", argv[0]); return 1; }
-    if (!(f = fopen(argv[1], "rb"))) die("cannot open the original ROM");
-    if (fread(hdr, 1, 16, f) != 16 || memcmp(hdr, "NES\x1A", 4)) die("not an .nes file");
-    if (fread(rom, 1, PRG0, f) != PRG0) die("file is too short for Metroid");
-    fclose(f);
-    if (crc32(rom, PRG0) != 0x70080810u) die("this is not Metroid (USA) (program CRC should be 70080810)");
+    static char made[8192]; const char *to = NEW_NAME, *why; FILE *f;
+#ifdef _WIN32
+    { DWORD other[2]; wait_at_end = argc < 3 && _isatty(_fileno(stdin)) && GetConsoleProcessList(other, 2) < 2; }   /* alone in the window */
+#else
+    wait_at_end = argc < 2 && isatty(0);
+#endif
+    printf("vertnes-metroid " VERSION "\n");
+    if (argc > 3 || (argc > 1 && argv[1][0] == '-')) { printf("usage: vertnes-metroid [Metroid.nes [new file.nes]]\nWithout a file name it looks for Metroid next to the program.\n"); return argc > 3; }
+    if (argc == 1) {
+        go_home();
+        if (!search()) die("Metroid was not found. Put your Metroid (USA) .nes file in the same folder as this program and start it again");
+    } else {
+        if ((why = read_game(argv[1]))) die(why);
+        if (argc == 3) to = argv[2];
+        else {
+            const char *c = argv[1] + strlen(argv[1]);
+            while (c > argv[1] && c[-1] != '/'
+#ifdef _WIN32
+                   && c[-1] != '\\' && c[-1] != ':'
+#endif
+                  ) c--;
+            if ((size_t)(c - argv[1]) + sizeof NEW_NAME > sizeof made) die("the folder name is too long");
+            snprintf(made, sizeof made, "%.*s" NEW_NAME, (int)(c - argv[1]), argv[1]); to = made;
+        }
+    }
 
     memcpy(out, rom, 7u * 0x4000u);
     memset(out + 7u * 0x4000u, 0xFF, 8u * 0x4000u);
@@ -289,7 +382,8 @@ int main(int argc, char **argv) {
     patch(0xEB11, "\x20\x7A\xEB", 3, 0x20, RT_SlotHook, 0);
 
     hdr[4] = 16; hdr[5] = 0;
-    if (!(f = fopen(argv[2], "wb")) || fwrite(hdr, 1, 16, f) != 16 || fwrite(out, 1, sizeof out, f) != sizeof out || fclose(f)) die("cannot write the new ROM");
-    printf("  wrote %s (%u bytes, program CRC %08X)\n", argv[2], (unsigned)(sizeof out + 16), crc32(out, sizeof out));
+    if (!(f = fopen(to, "wb")) || fwrite(hdr, 1, 16, f) != 16 || fwrite(out, 1, sizeof out, f) != sizeof out || fclose(f)) die("cannot write the new game file. Is the folder write-protected?");
+    printf("\nDone. Your vertical game: %s\n(%u bytes, program CRC %08X)\n", to, (unsigned)(sizeof out + 16), crc32(out, sizeof out));
+    leave(0);
     return 0;
 }
