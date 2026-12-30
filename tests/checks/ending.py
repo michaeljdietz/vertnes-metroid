@@ -163,5 +163,6 @@ def check():
     return Result(
         original_done and vertical_done and not difference and not visible and not checker.wrong and len(steps) > 5000,
         f'{len(vertical.states)} frames, game state {"DIFFERS" if difference else "identical"}, '
-        f'{len(steps)} ending pictures, {different} with a stray dot, {"VISIBLE" if visible else "none visible"}, {checker.checked} pictures in play, {checker.wrong} wrong',
+        f'{len(steps)} ending pictures, {different} with a stray dot, {"VISIBLE" if visible else "none visible"}, '
+        f'{checker.checked} pictures in play, {checker.wrong} wrong',
         tuple(filter(None, [difference, *checker.details])))

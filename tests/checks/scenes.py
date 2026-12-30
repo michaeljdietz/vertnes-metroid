@@ -74,8 +74,13 @@ class _Credits:
         strip = np.full((BAND + last + 240 + BAND, 256), self._pictures[0][1][BAND, 0], np.uint8)
         for scrolled, picture in self._pictures:
             strip[BAND + scrolled:BAND + scrolled + 240] = picture[BAND:-BAND]
-        problems = [f'credits, {scrolled} lines scrolled: added lines are not the credits' for scrolled, picture in self._pictures
-                    if (picture != strip[scrolled:scrolled + len(picture)]).any()]
+        problems = []
+        for scrolled, picture in self._pictures:
+            expected = strip[scrolled:scrolled + len(picture)]
+            if scrolled == 0:                                       # nothing shows before the credits move
+                expected = np.full_like(picture, picture[0, 0])
+            if (picture != expected).any():
+                problems.append(f'credits, {scrolled} lines scrolled: added lines are not the credits')
         return _Verdict(len(self._pictures), tuple(problems))
 
 
