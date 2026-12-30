@@ -12,6 +12,8 @@ def universal(out,parts):
     open(os.path.join(R,out),'wb').write(h.ljust(off,b'\0')+body)
     for p in parts: os.remove(os.path.join(R,p))
 N='vertnes-metroid'
+import ziglang
+MUSL=open(os.path.join(os.path.dirname(ziglang.__file__),'lib','libc','musl','COPYRIGHT'),'rb').read()
 cc('x86_64-windows-gnu',N+'.exe','-s','-Wl,--subsystem,console')
 cc('aarch64-macos.11.0','m1'); cc('x86_64-macos.10.13','m2'); universal(N+'-mac',('m1','m2'))
 cc('x86_64-linux-musl',N+'-linux','-s','-static')
@@ -41,6 +43,8 @@ for k,f,n in (('windows',N+'.exe',N+'.exe'),('mac',N+'-mac',N),('linux',N+'-linu
     z=os.path.join(Z_OUT,'%s-%s.zip'%(N,k)); b=open(os.path.join(R,f),'rb').read(); t=(START[k]+END)
     if k=='windows': t=t.replace('\n','\r\n')
     with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as Z:
-        for name,data,mode in ((n,b,0o755),('README.txt',t.encode(),0o644)):
+        files=[(n,b,0o755),('README.txt',t.encode(),0o644)]
+        if k in ('linux','retropie'): files.append(('LICENSE-musl.txt',MUSL,0o644))      # the C library inside these two
+        for name,data,mode in files:
             i=zipfile.ZipInfo(name,(2026,12,29,12,0,0)); i.external_attr=(0o100000|mode)<<16; i.create_system=3; i.compress_type=zipfile.ZIP_DEFLATED; Z.writestr(i,data)
     print(os.path.basename(z),len(open(z,'rb').read()),hashlib.sha256(open(z,'rb').read()).hexdigest()[:16])

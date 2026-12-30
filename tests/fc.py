@@ -1,4 +1,4 @@
-"""Drives the test core (tests/core/nvtest.c, or the old stand-in in tests/standin) and reads its memory."""
+"""Drives the test core (tests/core/nvtest.c) and reads its memory."""
 import ctypes as C, os
 L=C.CDLL(__import__('cfg').CORE)
 ENV=C.CFUNCTYPE(C.c_bool,C.c_uint,C.c_void_p);VID=C.CFUNCTYPE(None,C.c_void_p,C.c_uint,C.c_uint,C.c_size_t)

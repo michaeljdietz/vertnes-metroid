@@ -2,9 +2,21 @@
 
 **Metroid for upright screens.** This little program turns your own copy of Metroid (NES) into a tall version that fills a vertical screen, such as an arcade cabinet or a monitor turned on its side.
 
-<img src="art/gameplay_256x344.png" width="256" alt="Metroid in the tall view: a Brinstar shaft with more rooms visible above and below">
+![Drawing: on an upright screen the original has black bars above and below; the vertical version fills the whole screen](docs/before-after.svg)
 
-The original shows 256 x 240 dots. This version shows 256 x 344: you see more above and more below. In shafts these are the real rooms next door, with their enemies. Along corridors the rock goes on. The game itself is unchanged: same rooms, same speed, same bosses, same passwords.
+*A drawing, not a picture of the game.*
+
+## What you get
+
+- **A full upright screen.** No black bars. You see 43% more of the world at once.
+- **See what's above and below you.** In the tall shafts the rooms next to yours are really there, so you can plan a jump, or look before you drop.
+- **See enemies before you reach them.** In the shafts, those in the next room up or down are already in view. They wait until you arrive.
+- **Corridors that look finished.** Ceilings and floors continue in the style of each area, with its own rock. Lava pits go deeper and open space stays open.
+- **Energy and missiles at the top of the tall screen**, out of the way.
+- **The whole game, from the first room to the credits:** Brinstar, Norfair, both hideouts, Tourian and the escape.
+- **It still plays like the original.** Same map, items, secrets, bosses, controls, speed and music. Passwords work as before.
+
+What it is not: no new levels, no easier version, no extra saves. The title, the menus and the ending look as they always did, in the middle of the screen.
 
 The game is not included. You need your own Metroid file, the US version (`.nes`).
 
@@ -31,7 +43,7 @@ On Windows you can also drop the game file onto the program. For a RetroPie it i
 
 ## 2. Play it
 
-The tall version runs only on the vertical NES core for RetroArch and RetroPie, [vertnes-libretro](https://github.com/michaeljdietz/vertnes-libretro), version 3.0.4 or newer. Other NES emulators can't show it. Install the core as described there, then start `Metroid (Vertical).nes` with it.
+The tall version runs only on the vertical NES core for RetroArch and RetroPie, [vertnes-libretro](https://github.com/michaeljdietz/vertnes-libretro), version 3.0.4 or newer; take the newest, its sound is better. It comes ready-made too. Other NES emulators can't show the tall picture. Install the core as described there, then start `Metroid (Vertical).nes` with it.
 
 - B = shoot, A = jump, Start = start and pause, Select = switch between beam and missiles.
 - **Set the core option `nesvert_view_flip` to `disabled` for this game.** Otherwise shooting missiles upward (Select + Up) switches to the normal view.
@@ -72,8 +84,6 @@ Building the program needs only a C compiler. The tests also need the core's sou
 | `tests/` | `playtest.py`, the one command that runs everything, and its parts |
 | `tests/core/` | `nvtest.c`: the unchanged core plus windows for the tests. `corehost.c`, `compare.sh`: run two builds of the core with the same buttons and compare picture and sound |
 | `tests/dev/` | Scripts from the development. Not part of the test, not kept up |
-| `tests/standin/` | The first test core, a patch for fceumm (GPL 2). Out of date, only for `verify.py`, `verify2.py` and `wt.py` in `dev` |
-| `art/` | Logo, title and gameplay pictures for the menu |
 | `docs/design.md` | How it works, memory use, core registers |
 
 ### What the test covers
@@ -97,3 +107,7 @@ Last full run, Dec 29, 2026, core 3.0.4:
     PASS doors 4-5                        106 of 114 doors walked through, 0 wrong pictures
     PASS guided playthrough               title to credits: 166626 frames, 37 items, 3 bosses, 189 doors, 0 wrong pictures
     ALL PASS in 911 s
+
+## Legal
+
+This is an unofficial fan project. It is not made, approved or supported by Nintendo. Metroid is a trademark of Nintendo. No game, game graphics or game music is included here; the program only changes a copy you already have.
