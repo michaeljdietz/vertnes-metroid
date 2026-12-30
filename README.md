@@ -90,7 +90,7 @@ Building the program needs only a C compiler. The tests also need the core's sou
 
 Every picture is compared with the one worked out from the game's map: seams, black areas, bad repeats, pop-in, text, lifts, doors, bosses, escape and ending, and a guided run from the title to the credits. In that run health and missiles are topped up, and Samus is steered and can pass through walls. 9 of the 251 doors are not reached.
 
-Last full run, Dec 29, 2026, core 3.0.4:
+Last full run, Dec 30, 2026, core 3.0.5:
 
     PASS rock fill by rule                strips checked 1030 problems {}
     PASS flights Brinstar, Tourian        24208 frames, 0 wrong pictures
@@ -106,7 +106,7 @@ Last full run, Dec 29, 2026, core 3.0.4:
     PASS doors 1-3                        136 of 137 doors walked through, 0 wrong pictures
     PASS doors 4-5                        106 of 114 doors walked through, 0 wrong pictures
     PASS guided playthrough               title to credits: 166626 frames, 37 items, 3 bosses, 189 doors, 0 wrong pictures
-    ALL PASS in 911 s
+    ALL PASS in 851 s
 
 ## Legal
 
