@@ -10,14 +10,14 @@ The game is not included. You need your own Metroid file, the US version (`.nes`
 
 ## 1. Make the vertical game
 
-Download the zip for your computer from [Releases](https://github.com/michaeljdietz/vertnes-metroid/releases/latest) and unpack it. Nothing to install or build.
+Download the zip for your computer and unpack it. Nothing to install or build.
 
 | Computer | Download |
 |---|---|
-| Windows (64-bit) | `vertnes-metroid-windows.zip` |
-| Mac (Apple silicon and Intel) | `vertnes-metroid-mac.zip` |
-| Linux PC (64-bit) | `vertnes-metroid-linux.zip` |
-| RetroPie (any Raspberry Pi) | `vertnes-metroid-retropie.zip` |
+| Windows (64-bit) | [vertnes-metroid-windows.zip](https://github.com/michaeljdietz/vertnes-metroid/raw/main/downloads/vertnes-metroid-windows.zip) |
+| Mac (Apple silicon and Intel) | [vertnes-metroid-mac.zip](https://github.com/michaeljdietz/vertnes-metroid/raw/main/downloads/vertnes-metroid-mac.zip) |
+| Linux PC (64-bit) | [vertnes-metroid-linux.zip](https://github.com/michaeljdietz/vertnes-metroid/raw/main/downloads/vertnes-metroid-linux.zip) |
+| RetroPie (any Raspberry Pi) | [vertnes-metroid-retropie.zip](https://github.com/michaeljdietz/vertnes-metroid/raw/main/downloads/vertnes-metroid-retropie.zip) |
 
 1. Copy your Metroid file into the unpacked folder, next to the program. Its name doesn't matter.
 2. Start the program. **Windows, Mac:** double-click it. **Linux, RetroPie:** open a terminal in the folder and type `./vertnes-metroid`.
@@ -61,12 +61,13 @@ The tall version runs only on the vertical NES core for RetroArch and RetroPie, 
     make rom             # metroid.nes -> build/metroidv.nes, program CRC D9339AD5
     make test            # full test, 15 to 25 minutes
     make quicktest       # without the doors and the playthrough
-    make release         # all downloads, written to build/release (needs: pip install ziglang)
+    make release         # all files in downloads/ (needs: pip install ziglang)
 
 Building the program needs only a C compiler. The tests also need the core's source next to this repo (`../vertnes-libretro`, or `make test CORE=/path`), Python 3, `numpy` and `pillow`. Your original game goes here as `metroid.nes` (program CRC 70080810), or use `ROM=/path/to/file.nes`.
 
 | Folder | Contents |
 |---|---|
+| `downloads/` | The ready-made programs, version 1.0.0 |
 | `transformer/` | `vertnes_metroid.c`, the program. `runtime.s`, the 6502 code it puts into the game. After changing `runtime.s`: `make runtime` (needs cc65), which writes `runtime_bin.h`. `release.py` makes the downloads |
 | `tests/` | `playtest.py`, the one command that runs everything, and its parts |
 | `tests/core/` | `nvtest.c`: the unchanged core plus windows for the tests. `corehost.c`, `compare.sh`: run two builds of the core with the same buttons and compare picture and sound |

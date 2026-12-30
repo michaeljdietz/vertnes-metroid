@@ -1,7 +1,7 @@
 """Builds the programs for every computer from one place:  python3 transformer/release.py   (needs: pip install ziglang)
-Writes build/release/*.zip"""
+Writes downloads/*.zip"""
 import subprocess,sys,os,struct,zipfile,hashlib
-D=os.path.dirname(os.path.abspath(__file__)); R=os.path.join(D,'..','build','release'); os.makedirs(R,exist_ok=True)
+D=os.path.dirname(os.path.abspath(__file__)); R=os.path.join(D,'..','build','release'); os.makedirs(R,exist_ok=True); Z_OUT=os.path.join(D,'..','downloads')
 def cc(target,out,*x):
     subprocess.check_call([sys.executable,'-m','ziglang','cc','-target',target,'-O2','-Wall',*x,'-o',os.path.join(R,out),os.path.join(D,'vertnes_metroid.c')])
 def universal(out,parts):
@@ -38,7 +38,7 @@ It only runs on the vertical NES core: https://github.com/michaeljdietz/vertnes-
 More: https://github.com/michaeljdietz/vertnes-metroid
 '''
 for k,f,n in (('windows',N+'.exe',N+'.exe'),('mac',N+'-mac',N),('linux',N+'-linux',N),('retropie',N+'-pi',N)):
-    z=os.path.join(R,'%s-%s.zip'%(N,k)); b=open(os.path.join(R,f),'rb').read(); t=(START[k]+END)
+    z=os.path.join(Z_OUT,'%s-%s.zip'%(N,k)); b=open(os.path.join(R,f),'rb').read(); t=(START[k]+END)
     if k=='windows': t=t.replace('\n','\r\n')
     with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as Z:
         for name,data,mode in ((n,b,0o755),('README.txt',t.encode(),0o644)):
