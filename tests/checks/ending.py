@@ -46,7 +46,7 @@ _NO_TIMER = 0xFF
 _TOP_OF_SHAFT = 3, 64            # map row and scroll
 
 
-class _Finale:
+class Finale:
     """Every step returns whether it got where it should."""
 
     def __init__(self, rom):
@@ -55,6 +55,7 @@ class _Finale:
         self.checker = PictureChecker(self.game, 'ending')
         self.states = []
         self.ending_pictures = {}                                   # step -> fingerprint of the original 240 lines
+        self.on_picture = lambda: None                              # called after every picture
         self.game.never_slow_down()
 
     def play(self):
@@ -63,11 +64,12 @@ class _Finale:
 
     def _record(self):
         self.states.append(tuple(self.memory[address] for address in _OBSERVED))
-        if self.game.tall_on:
-            self.checker.check(self.game.camera())
-        elif self.memory[GAME_MODE]:
+        if self.memory[GAME_MODE]:
             shown = self.game.picture()[BAND:-BAND]
             self.ending_pictures[len(self.states)] = hashlib.md5(shown.tobytes()).digest()
+        elif self.game.tall_on:
+            self.checker.check(self.game.camera())
+        self.on_picture()
 
     def _kill_ridley(self):
         game, memory = self.game, self.memory
@@ -138,7 +140,7 @@ class _Finale:
 
 
 def _play(rom):
-    finale = _Finale(rom)
+    finale = Finale(rom)
     return finale.play(), finale
 
 

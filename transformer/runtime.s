@@ -280,6 +280,7 @@ CREDITS   = 3              ; KMode while the credits scroll
 BLANK     = $FF
 GROUNDROW = 28
 MORESTARS = 10
+LASTROW   = 196           ; last tile row of the credits, counted from the first page
 LASTSTAR  = 63             ; the game keeps its stars in the last sprites
 SavedRows = SQX            ; 8 rows of 32 tiles; the sprite queue is not in use here
 SavedPal  = SQX + $100
@@ -352,8 +353,20 @@ Scene:  lda #0
         lda ScrollY
         and #7
         sta Tmp+2
+        eor #7                  ; K2 = (scroll + 4) / 8, counted on over the pages
+        cmp #4
+        lda K2
+        sbc #0                  ; - 1 in the second half of a tile
+        clc
+        adc #30
+        sta KX                  ; number of the first row below
         ldx #0
 :       stx Tmp
+        txa
+        clc
+        adc KX
+        cmp #LASTROW + 1
+        bcs @end                ; what is there in video memory is an old page
         lda ScrollY
         jsr RowOnPage
         clc
@@ -365,6 +378,10 @@ Scene:  lda #0
 :       jsr DrawBelow
         cpx #8
         bne :--
+        beq @stars              ; always
+@end:   jsr BlankBelow
+        cpx #8
+        bne @end
 
 @stars: sta V_SQ
         ldx #MORESTARS - 1
@@ -480,7 +497,7 @@ DrawAbove:
         sta V_Y
         lda Tmp+1
         sta V_FY
-        ldx K2                  ; slot of the newest row
+        ldx K2                  ; its last three bits are the slot of the newest row
         inx
         lda #8
         sta Tmp
@@ -514,14 +531,7 @@ DrawAbove:
 
 ; A = tile row to draw as row X of the band below. X goes on to the next.
 DrawBelow:
-        ldy #1
-        sty V_SEL
-        dey
-        sty V_FX
-        sty V_X
-        stx V_Y
-        ldy Tmp+2
-        sty V_FY
+        jsr RowBelow
         jsr FindRow
         ldy #32
 :       lda Tmp+3
@@ -533,13 +543,35 @@ DrawBelow:
         inx
         rts
 
+; the same without a tile
+BlankBelow:
+        jsr RowBelow
+        ldy #32
+        lda #BLANK
+:       sta V_TILE
+        dey
+        bne :-
+        inx
+        rts
+
+; the next tiles go to row X of the band below
+RowBelow:
+        ldy #1
+        sty V_SEL
+        dey
+        sty V_FX
+        sty V_X
+        stx V_Y
+        ldy Tmp+2
+        sty V_FY
+        rts
+
 ; keep the tile row A
 SaveRow:
         jsr FindRow
-        inc K2
+        inc K2                  ; number of the newest row
         lda K2
         and #7
-        sta K2
         tax
         lda Tmp+3
         sta SavedPal,x
@@ -560,9 +592,9 @@ SaveRow:
 
 ForgetRows:
         lda #BLANK
-        sta K1
+        sta K1                  ; = -1, no row yet
+        sta K2
         ldx #0
-        stx K2
         stx KMode
 :       sta SavedRows,x
         inx
