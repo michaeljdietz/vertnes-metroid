@@ -168,6 +168,7 @@ void convert(unsigned char *vertical)
 
     memcpy(runtime_bank, rt_ram, sizeof rt_ram);
     memcpy(runtime_bank + 0x0A00, rt_b7, sizeof rt_b7);
+    memcpy(runtime_bank + 0x3800, rt_scenes, sizeof rt_scenes);
     store_empty_strip();
     for (Area area = BRINSTAR; area < AREAS; area++) write_area_tables(area, runtime_bank);
     write_strips(vertical);
