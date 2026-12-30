@@ -1,0 +1,82 @@
+diff --git a/src/ppu.c b/src/ppu.c
+index cafaf83..e9ff662 100644
+--- a/src/ppu.c
++++ b/src/ppu.c
+@@ -1783,6 +1783,7 @@ void FCEUPPU_Power(void) {
+ }
+ 
+ 
++extern void nv_latch(void);
+ int FCEUPPU_Loop(int skip) {
+ 	/* Needed for Knight Rider, possibly others. */
+ 	if (ppudead) {
+@@ -1861,6 +1862,7 @@ int FCEUPPU_Loop(int skip) {
+ 				if (PPU_hook) PPU_hook(RefreshAddr & 0x3fff);
+ 			}
+ 
++			nv_latch();
+ 			/* Clean this stuff up later. */
+ 			spork = numsprites = 0;
+ 			sphitx = 0x100;
+diff --git a/src/x6502.c b/src/x6502.c
+index 011ed17..0fe09e6 100644
+--- a/src/x6502.c
++++ b/src/x6502.c
+@@ -333,10 +333,11 @@ static NOINLINE uint8_t RunHooks(uint32_t now, uint32_t before, uint8_t db, uint
+ 
+ #define RdMem(A) (_DB = RdPage(A))
+ /* This is only worked out for a handler. */
+-#define OP_START (run_op_ts - CycTable[b1])
++#define OP_START (run_op_ts - CYCS(CycTable[b1]))
+ #define WrMem(A, V) {									\
+ 	uint32_t WA = A;									\
+ 	uint8_t WV = V;										\
++	nv_w(WA);											\
+ 	uint8_t *wp = wpage[WA >> 11];						\
+ 	loop_pc = NO_LOOP;									\
+ 	if (wp)												\
+@@ -373,7 +374,13 @@ static NOINLINE uint8_t RunHooks(uint32_t now, uint32_t before, uint8_t db, uint
+ 	}													\
+ 	loop_ts = now;										\
+ }
+-#define ADDCYC(x) now += (x)
++extern int nv_turbo, nv_fast, nv_watch;
++extern uint8_t nv_seen[0x1000];
++static inline uint32_t nv_r(uint32_t A) { if (nv_watch && A >= 0x7000 && A < 0x8000) nv_seen[A - 0x7000] |= 1; return A; }
++static inline uint32_t nv_w(uint32_t A) { if (nv_watch && A >= 0x7000 && A < 0x8000) nv_seen[A - 0x7000] |= 2; return A; }
++extern uint32_t nv_prof[64]; extern int nv_ph;
++#define CYCS(x) (nv_turbo ? 0 : nv_fast ? 1 : (x))
++#define ADDCYC(x) now += CYCS(x)
+ 
+ #define PUSH(V) {									\
+ 	uint8_t VTMP = V;								\
+@@ -771,7 +778,7 @@ void X6502_LoadState(void) {
+ #define _DB db
+ 
+ /* now is reloaded either way: a handler can take cycles for DMA. */
+-#define RdPage(A) (rpage[(uint32_t)(A) >> 11] ? rpage[(uint32_t)(A) >> 11][A] : \
++#define RdPage(A) (nv_r(A), rpage[(uint32_t)(A) >> 11] ? rpage[(uint32_t)(A) >> 11][A] : \
+ 		(slow = ReadHandler(A, now, _DB, OP_START), now = timestamp, loop_pc = NO_LOOP, slow))
+ /* Between opcodes. No step waits when an interrupt is taken. */
+ #define RdMemAt(start, A) (_DB = rpage[(uint32_t)(A) >> 11] ? rpage[(uint32_t)(A) >> 11][A] : \
+@@ -810,10 +817,11 @@ void X6502_RunSteps(int32_t cycles, int32_t (*step)(void), int32_t (*ahead)(void
+ 
+ 		if (page && (_PC & 0x7FF) < 0x7FE) {
+ 			b1     = page[_PC];
+-			before = now + CycTable[b1];
++			before = now + CYCS(CycTable[b1]);
+ 			if ((int32_t)before < run_limit) {
+ 				_DB       = b1;
+ 				now       = before;
++				{ uint32_t p_=_PC; if (p_>=0xCB2D && p_<=0xCB66 && (p_-0xCB2D)%3==0) nv_ph=(p_-0xCB2D)/3; if (!nv_turbo) nv_prof[nv_ph]+=CycTable[b1]; }
+ 				run_op_ts = before;
+ 				goto execute;
+ 			}
+@@ -901,6 +909,7 @@ void X6502_RunSteps(int32_t cycles, int32_t (*step)(void), int32_t (*ahead)(void
+  fetched:
+ 		_DB = b1;
+ 		ADDCYC(CycTable[b1]);
++		{ uint32_t p_=_PC; if (p_>=0xCB2D && p_<=0xCB66 && (p_-0xCB2D)%3==0) nv_ph=(p_-0xCB2D)/3; if (!nv_turbo) nv_prof[nv_ph]+=CycTable[b1]; }
+ 
+ 		before = run_op_ts;
+ 		run_op_ts = now;

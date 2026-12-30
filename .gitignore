@@ -1,0 +1,7 @@
+build/
+__pycache__/
+*.nes
+*.zip
+*.so
+*.o
+*.sav
