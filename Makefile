@@ -1,41 +1,50 @@
-# make                      build the transformer
-# make rom                  metroid.nes -> build/metroidv.nes
-# make test / quicktest     play through the game and check every picture (22 min / a few minutes)
-# make release              the downloads for every computer (needs: pip install ziglang)
-# make runtime              reassemble transformer/runtime.s (needs cc65)
-ROM  ?= metroid.nes
-CORE ?= ../vertnes-libretro
-CC   ?= cc
+# make            build the program
+# make rom        metroid.nes -> build/metroidv.nes
+# make test       play through the game and check every picture (about 20 minutes on two processors)
+# make quicktest  the same without the doors and the playthrough
+# make lint       check the Python code (needs ruff)
+# make release    the downloads for every computer (needs: pip install ziglang)
+# make runtime    reassemble transformer/runtime.s (needs cc65)
+ROM    ?= metroid.nes
+CORE   ?= ../vertnes-libretro
+CC     ?= cc
 PYTHON ?= python3
-B = build
-VERT = $(B)/metroidv.nes
-T = $(B)/testcore.so
-RUN = METROID_ROM=$(ROM) METROID_VERT=$(VERT) TEST_CORE=$(T) $(PYTHON)
+CFLAGS ?= -O2 -Wall -Wextra
 
-all: $(B)/vertnes-metroid
-$(B)/vertnes-metroid: transformer/vertnes_metroid.c transformer/runtime_bin.h
-	@mkdir -p $(B)
-	$(CC) -O2 -Wall -Wextra -o $@ transformer/vertnes_metroid.c
-rom: $(VERT)
-$(VERT): $(B)/vertnes-metroid $(ROM)
-	$(B)/vertnes-metroid "$(ROM)" $@
-testcore: $(T)
-$(T): tests/core/nvtest.c $(wildcard $(CORE)/src/*.c $(CORE)/src/*.h $(CORE)/include/*.h)
-	@test -f $(CORE)/src/libretro_core.c || { echo "Vertical NES core source not found in $(CORE); use make CORE=/path/to/it"; exit 1; }
-	@mkdir -p $(B)
-	$(CC) -O2 -w -fPIC -shared -I$(CORE)/include -I$(CORE)/src -o $@ tests/core/nvtest.c
-corehost: $(B)/corehost
-$(B)/corehost: tests/core/corehost.c
-	@mkdir -p $(B)
-	$(CC) -O2 -I$(CORE)/include -o $@ $< -ldl
-test: $(VERT) $(T)
-	$(RUN) tests/playtest.py
-quicktest: $(VERT) $(T)
-	$(RUN) tests/playtest.py quick
+BUILD     = build
+PROGRAM   = $(BUILD)/vertnes-metroid
+VERTICAL  = $(BUILD)/metroidv.nes
+TEST_CORE = $(BUILD)/testcore.so
+SOURCES   = $(wildcard transformer/*.c)
+PLAYTEST  = METROID_ROM="$(ROM)" METROID_VERT=$(VERTICAL) TEST_CORE=$(TEST_CORE) $(PYTHON) tests/playtest.py
+
+all: $(PROGRAM)
+$(PROGRAM): $(SOURCES) $(wildcard transformer/*.h) | $(BUILD)
+	$(CC) -std=c11 $(CFLAGS) -o $@ $(SOURCES)
+
+rom: $(VERTICAL)
+$(VERTICAL): $(PROGRAM) $(ROM)
+	$(PROGRAM) "$(ROM)" $@
+
+testcore: $(TEST_CORE)
+$(TEST_CORE): tests/core/testcore.c $(wildcard $(CORE)/src/* $(CORE)/include/*) | $(BUILD)
+	@test -f $(CORE)/src/libretro_core.c || { echo "No core source in $(CORE). Use make CORE=/path/to/vertnes-libretro"; exit 1; }
+	$(CC) -O2 -w -fPIC -shared -I$(CORE)/include -I$(CORE)/src -o $@ $<
+
+test: $(VERTICAL) $(TEST_CORE)
+	$(PLAYTEST)
+quicktest: $(VERTICAL) $(TEST_CORE)
+	$(PLAYTEST) quick
+lint:
+	ruff check .
 release:
 	$(PYTHON) transformer/release.py
 runtime:
 	$(PYTHON) transformer/mkruntime.py
+
+$(BUILD):
+	mkdir -p $@
 clean:
-	rm -rf $(B)
-.PHONY: all rom testcore corehost test quicktest release runtime clean
+	rm -rf $(BUILD)
+
+.PHONY: all rom testcore test quicktest lint release runtime clean

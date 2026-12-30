@@ -1,0 +1,7 @@
+[tool.ruff]
+line-length = 125
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "SIM", "UP", "I"]
+ignore = ["E701"]                                                   # one-line properties are fine

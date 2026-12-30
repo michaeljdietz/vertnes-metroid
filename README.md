@@ -11,6 +11,8 @@
 - **A full upright screen.** No black bars. You see 43% more of the world at once.
 - **See what's above and below you.** In the tall shafts the rooms next to yours are really there, so you can plan a jump, or look before you drop.
 - **See enemies before you reach them.** In the shafts, those in the next room up or down are already in view. They wait until you arrive.
+- **Enemies still behave.** They come in with their room, as before, and nothing pops up out of nowhere in the added part of the screen. Creatures that live in pipes still rise from their pipes in plain sight; that's Metroid.
+- **Your shots fly farther.** They go on into the added part of the screen instead of vanishing at the old edge.
 - **Corridors that look finished.** Ceilings and floors continue in the style of each area, with its own rock. Lava pits go deeper and open space stays open.
 - **Energy and missiles at the top of the tall screen**, out of the way.
 - **The whole game, from the first room to the credits:** Brinstar, Norfair, both hideouts, Tourian and the escape.
@@ -62,7 +64,7 @@ The tall version runs only on the vertical NES core for RetroArch and RetroPie, 
 ## Known limits
 
 - The game has been checked by an automatic playthrough, not yet by hand on a real cabinet.
-- Some shots and a few enemies can appear or vanish in the middle of the screen, for example Ridley's fireballs.
+- A few enemies and shots appear or vanish inside the original part of the screen, for example Ridley's fireballs.
 - At power-on the middle of the screen is gray for about a quarter second.
 
 ---
@@ -71,42 +73,45 @@ The tall version runs only on the vertical NES core for RetroArch and RetroPie, 
 
     make                 # the program
     make rom             # metroid.nes -> build/metroidv.nes, program CRC D9339AD5
-    make test            # full test, 15 to 25 minutes
+    make test            # full test, about 20 minutes on two processors
     make quicktest       # without the doors and the playthrough
     make release         # all files in downloads/ (needs: pip install ziglang)
 
-Building the program needs only a C compiler. The tests also need the core's source next to this repo (`../vertnes-libretro`, or `make test CORE=/path`), Python 3, `numpy` and `pillow`. Your original game goes here as `metroid.nes` (program CRC 70080810), or use `ROM=/path/to/file.nes`.
+Building the program needs only a C compiler. The tests also need the core's source next to this repo (`../vertnes-libretro`, or `make test CORE=/path`), Python 3.11, `numpy` and `pillow`. Your original game goes here as `metroid.nes` (program CRC 70080810), or use `ROM=/path/to/file.nes`.
 
 | Folder | Contents |
 |---|---|
 | `downloads/` | The ready-made programs, version 1.0.0 |
-| `transformer/` | `vertnes_metroid.c`, the program. `runtime.s`, the 6502 code it puts into the game. After changing `runtime.s`: `make runtime` (needs cc65), which writes `runtime_bin.h`. `release.py` makes the downloads |
-| `tests/` | `playtest.py`, the one command that runs everything, and its parts |
-| `tests/core/` | `nvtest.c`: the unchanged core plus windows for the tests. `corehost.c`, `compare.sh`: run two builds of the core with the same buttons and compare picture and sound |
-| `tests/dev/` | Scripts from the development. Not part of the test, not kept up |
+| `transformer/` | The program: `metroid.c` reads the original's rooms and map, `rock.c` works out what goes above and below, `convert.c` builds the new game, `main.c` and `find_game.c` deal with files. `runtime.s` is the 6502 code that goes into the game; after changing it, `make runtime` (needs cc65) |
+| `tests/` | `playtest.py` runs everything. `checks/` has one file per check, `harness/` what they share, `core/` the test build of the core |
 | `docs/design.md` | How it works, memory use, core registers |
 
 ### What the test covers
 
-Every picture is compared with the one worked out from the game's map: seams, black areas, bad repeats, pop-in, text, lifts, doors, bosses, escape and ending, and a guided run from the title to the credits. In that run health and missiles are topped up, and Samus is steered and can pass through walls. 9 of the 251 doors are not reached.
+- **Rock and rooms:** every strip above and below a screen is worked out a second time by separate code and has to match block for block.
+- **Pictures:** in flights through all corridors and shafts, at doors, in lifts, in boss fights and in a playthrough, the added lines of every picture have to be the ones worked out from the map.
+- **The game itself:** boss fights, escape and ending are played in the original and the vertical game with the same buttons, and the game's state has to stay the same. Title, story, menus and credits have to match dot for dot. The speed has to match, too.
+- **The playthrough** goes from the title to the credits. Health and missiles are topped up, and Samus is steered and can pass through walls. 9 of the 251 doors are not opened by the door check.
 
-Last full run, Dec 30, 2026, core 3.0.5:
+The tests were tested as well: seven faults planted on purpose, such as one wrong tile, a wrong palette or enemies loaded too late, were all caught.
 
-    PASS rock fill by rule                strips checked 1030 problems {}
-    PASS flights Brinstar, Tourian        24208 frames, 0 wrong pictures
-    PASS flights Norfair, Kraid, Ridley   38253 frames, 0 wrong pictures
-    PASS text screens                     11040 pictures of title, story, menu and password, 0 different from the original
-    PASS lifts                            8 of 8 rides right
-    PASS pop-in, shafts                   6867 frames, 0 in, 0 out
+Last full run, core 3.0.5:
+
+    PASS rock fill by the rules           1030 strips, 0 problems
+    PASS flights: Brinstar, Tourian       24208 pictures, 0 wrong, 17 screens never seen
+    PASS flights: Norfair, Kraid, Ridley  38253 pictures, 0 wrong, 45 screens never seen
+    PASS text screens                     11060 pictures of title, story, menu and password, 0 different from the original
+    PASS lifts                            8 of 8 rides right, 7156 pictures
+    PASS enemies popping in               6867 pictures, 0 enemies popped in, 0 out
     PASS speed                            4532 game steps, original 4524
-    PASS boss kraid                       2600 frames, game state identical
-    PASS boss ridley                      2600 frames, game state identical
-    PASS boss mb                          4200 frames, game state identical
-    PASS escape and ending                escape and ending, 12257 frames, 8732 ending pictures, 0 different
-    PASS doors 1-3                        136 of 137 doors walked through, 0 wrong pictures
-    PASS doors 4-5                        106 of 114 doors walked through, 0 wrong pictures
-    PASS guided playthrough               title to credits: 166626 frames, 37 items, 3 bosses, 189 doors, 0 wrong pictures
-    ALL PASS in 851 s
+    PASS boss: Kraid                      2600 frames, game state identical, 0 wrong pictures
+    PASS boss: Ridley                     2600 frames, game state identical, 0 wrong pictures
+    PASS boss: Mother Brain               4200 frames, game state identical, 0 wrong pictures
+    PASS escape and ending                10969 frames, game state identical, 8732 ending pictures, 0 different, 2237 pictures in play, 0 wrong
+    PASS doors: Brinstar, Norfair         131 of 132 doors walked through, 37459 pictures, 0 wrong
+    PASS doors: Tourian, Kraid, Ridley    111 of 119 doors walked through, 38400 pictures, 0 wrong
+    PASS playthrough                      title to credits: 161593 pictures, 0 wrong, 37 items, 3 bosses, 189 doors; 61 enemies popped in, 11 out (not a failure)
+    ALL PASS in 1173 s
 
 ## Legal
 

@@ -1,13 +1,44 @@
-"""Assemble runtime.s and write runtime_bin.h (only needed after changing runtime.s; needs cc65)."""
-import subprocess,struct,os,tempfile
-os.chdir(os.path.dirname(os.path.abspath(__file__))); T=tempfile.mkdtemp()
-subprocess.check_call(['ca65','runtime.s','-o',T+'/rt.o','-l',T+'/rt.lst']); subprocess.check_call(['ld65','-C','runtime.cfg',T+'/rt.o','-Ln',T+'/rt.lbl'])
-names='NmiHook WorldHook ShotHook HudHook PartHook VisHook EnHook RoomHook SlotHook NmiMain TallOn SQN SQX SQY SQYH SQT SQA EnCellX DmaHook VARSEND'.split()
-v=struct.unpack('<%dH'%len(names),open('runtime.info','rb').read())
-def arr(n,d): return 'static const unsigned char %s[%d] = {\n%s\n};\n'%(n,len(d),'\n'.join('  '+','.join('0x%02X'%x for x in d[i:i+24])+',' for i in range(0,len(d),24)))
-o='/* made by mkruntime.py from runtime.s - do not edit */\n'+''.join('#define RT_%s 0x%04Xu\n'%x for x in zip(names,v))
-lo,hi,b7=[open('runtime.'+x,'rb').read() for x in('low','high','b7')]
-ram=lo.ljust(0x400,b'\0')+hi
-open('runtime_bin.h','w').write(o+arr('rt_ram',ram)+arr('rt_b7',b7))
-for f in('runtime.low','runtime.high','runtime.b7','runtime.info'): os.remove(f)
-print('RAM code',len(lo),'of 1008 +',len(hi),'of 1536, bank 7 code',len(b7),'of 1536, variables end at %04X'%v[-1])
+"""Assembles runtime.s and writes runtime_bin.h. Only needed after changing runtime.s; needs cc65."""
+import struct
+import subprocess
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+LOW_SIZE, HIGH_SIZE, BANK_SIZE = 1008, 1536, 1536       # room in cartridge RAM (two pieces) and in the runtime's bank
+HIGH_OFFSET = 0x400                                     # $7800, where the second piece goes, seen from $7400
+# in the order of the .word list at the end of runtime.s
+EXPORTS = (
+    'NmiHook', 'WorldHook', 'ShotHook', 'HudHook', 'PartHook', 'VisHook', 'EnHook', 'RoomHook', 'SlotHook', 'NmiMain',
+    'TallOn', 'SQN', 'SQX', 'SQY', 'SQYH', 'SQT', 'SQA', 'EnCellX', 'DmaHook', 'VARSEND',
+)
+
+
+def assemble(folder):
+    """the four pieces that runtime.cfg makes"""
+    subprocess.check_call(['ca65', HERE / 'runtime.s', '-o', 'runtime.o'], cwd=folder)
+    subprocess.check_call(['ld65', '-C', HERE / 'runtime.cfg', 'runtime.o'], cwd=folder)
+    return [(folder / f'runtime.{piece}').read_bytes() for piece in ('low', 'high', 'b7', 'info')]
+
+
+def c_array(name, data):
+    lines = (data[i:i + 24] for i in range(0, len(data), 24))
+    body = '\n'.join('  ' + ','.join(f'0x{byte:02X}' for byte in line) + ',' for line in lines)
+    return f'static const unsigned char {name}[{len(data)}] = {{\n{body}\n}};\n'
+
+
+def main():
+    with tempfile.TemporaryDirectory() as folder:
+        low, high, bank, info = assemble(Path(folder))
+    addresses = struct.unpack(f'<{len(EXPORTS)}H', info)
+    with open(HERE / 'runtime_bin.h', 'w', encoding='ascii') as header:
+        header.write('/* made by mkruntime.py from runtime.s - do not edit */\n')
+        header.writelines(f'#define RT_{name} 0x{address:04X}u\n' for name, address in zip(EXPORTS, addresses, strict=True))
+        header.write(c_array('rt_ram', low.ljust(HIGH_OFFSET, b'\0') + high))
+        header.write(c_array('rt_b7', bank))
+    print(f'RAM code {len(low)} of {LOW_SIZE} + {len(high)} of {HIGH_SIZE}, bank 7 code {len(bank)} of {BANK_SIZE}, '
+          f'variables end at ${addresses[-1]:04X}')
+
+
+if __name__ == '__main__':
+    main()
