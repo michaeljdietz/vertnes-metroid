@@ -2,6 +2,7 @@
 # make rom        metroid.nes -> build/metroidv.nes
 # make test       play through the game and check every picture (about 20 minutes on two processors)
 # make quicktest  the same without the doors and the playthrough
+# make screenshots  the pictures for the readme
 # make lint       check the Python code (needs ruff)
 # make release    the downloads for every computer (needs: pip install ziglang)
 # make runtime    reassemble transformer/runtime.s (needs cc65)
@@ -16,7 +17,8 @@ PROGRAM   = $(BUILD)/vertnes-metroid
 VERTICAL  = $(BUILD)/metroidv.nes
 TEST_CORE = $(BUILD)/testcore.so
 SOURCES   = $(wildcard transformer/*.c)
-PLAYTEST  = METROID_ROM="$(ROM)" METROID_VERT=$(VERTICAL) TEST_CORE=$(TEST_CORE) $(PYTHON) tests/playtest.py
+TEST_ENV  = METROID_ROM="$(ROM)" METROID_VERT=$(VERTICAL) TEST_CORE=$(TEST_CORE)
+PLAYTEST  = $(TEST_ENV) $(PYTHON) tests/playtest.py
 
 all: $(PROGRAM)
 $(PROGRAM): $(SOURCES) $(wildcard transformer/*.h) | $(BUILD)
@@ -35,6 +37,8 @@ test: $(VERTICAL) $(TEST_CORE)
 	$(PLAYTEST)
 quicktest: $(VERTICAL) $(TEST_CORE)
 	$(PLAYTEST) quick
+screenshots: $(VERTICAL) $(TEST_CORE)
+	$(TEST_ENV) $(PYTHON) tests/screenshots.py
 lint:
 	ruff check .
 release:
@@ -47,4 +51,4 @@ $(BUILD):
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all rom testcore test quicktest lint release runtime clean
+.PHONY: all rom testcore test quicktest screenshots lint release runtime clean

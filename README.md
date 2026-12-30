@@ -2,9 +2,9 @@
 
 **Metroid for upright screens.** This little program turns your own copy of Metroid (NES) into a tall version that fills a vertical screen, such as an arcade cabinet or a monitor turned on its side.
 
-![Drawing: on an upright screen the original has black bars above and below; the vertical version fills the whole screen](docs/before-after.svg)
+![A shaft in Brinstar: the original with black bars on the left, the vertical version on the right, with more platforms and enemies above and below](docs/screenshots/brinstar-shaft.png)
 
-*A drawing, not a picture of the game.*
+*The same spot on an upright screen: the original on the left, this version on the right.*
 
 ## What you get
 
@@ -21,6 +21,12 @@
 What it is not: no new levels, no easier version, no extra saves. The title, the menus and the ending look as they always did, in the middle of the screen.
 
 The game is not included. You need your own Metroid file, the US version (`.nes`).
+
+![Norfair: the lava is a thin strip in the original and deep in the vertical version](docs/screenshots/norfair-lava.png)
+
+![A shaft in Kraid's hideout](docs/screenshots/kraid-shaft.png)
+
+![A corridor in Ridley's hideout: ceiling and floor go on](docs/screenshots/ridley-corridor.png)
 
 ## 1. Make the vertical game
 
@@ -75,6 +81,7 @@ The tall version runs only on the vertical NES core for RetroArch and RetroPie, 
     make rom             # metroid.nes -> build/metroidv.nes, program CRC D9339AD5
     make test            # full test, about 20 minutes on two processors
     make quicktest       # without the doors and the playthrough
+    make screenshots     # the pictures in this readme
     make release         # all files in downloads/ (needs: pip install ziglang)
 
 Building the program needs only a C compiler. The tests also need the core's source next to this repo (`../vertnes-libretro`, or `make test CORE=/path`), Python 3.11, `numpy` and `pillow`. Your original game goes here as `metroid.nes` (program CRC 70080810), or use `ROM=/path/to/file.nes`.
@@ -115,4 +122,4 @@ Last full run, core 3.0.5:
 
 ## Legal
 
-This is an unofficial fan project. It is not made, approved or supported by Nintendo. Metroid is a trademark of Nintendo. No game, game graphics or game music is included here; the program only changes a copy you already have.
+This is an unofficial fan project. It is not made, approved or supported by Nintendo. Metroid is a trademark of Nintendo. The game is not included here, only a few screenshots of it; the program changes a copy you already have.
