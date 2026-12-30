@@ -1,4 +1,5 @@
 """real play from the start of the game, original and tall ROM, same buttons: does the game itself run the same?"""
+import os,sys; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
 import sys,fc,random,pilot as P
 rom,seed=sys.argv[1],int(sys.argv[2]); P.boot(rom,noclip=False); R=fc.RAM; random.seed(seed); log=[]; d='R'
 f0=R[0x2D]
