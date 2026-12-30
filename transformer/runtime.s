@@ -361,6 +361,9 @@ Scene:  lda #0
         adc #30
         sta KX                  ; number of the first row below
         ldx #0
+        lda K2                  ; the screen blinks a few times before the credits start:
+        ora ScrollY             ; show nothing until they move
+        beq @end
 :       stx Tmp
         txa
         clc

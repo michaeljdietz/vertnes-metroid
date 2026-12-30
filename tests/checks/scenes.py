@@ -2,13 +2,13 @@
 from typing import NamedTuple
 
 import numpy as np
-
-from checks.ending import Finale
 from harness.config import VERTICAL_ROM
 from harness.emulator import Button, Emulator
 from harness.ram import GAME_MODE, PPU_CONTROL, SCROLL_Y
 from harness.result import Result
 from harness.screen import BAND
+
+from checks.ending import Finale
 
 _GROUND_LINES = 16                                                  # the last two tile rows of the original picture
 
@@ -63,10 +63,10 @@ class _Credits:
         self._page, self._last_page_bit = 0, 0
 
     def add(self, emulator):
-        page_bit = emulator.memory[PPU_CONTROL] & 2
+        page_bit = int(emulator.zero_page[PPU_CONTROL]) & 2
         self._page += page_bit != self._last_page_bit
         self._last_page_bit = page_bit
-        scrolled = self._page * 240 + emulator.memory[SCROLL_Y]
+        scrolled = self._page * 240 + int(emulator.zero_page[SCROLL_Y])
         self._pictures.append((scrolled, emulator.background().copy()))
 
     def verdict(self):
@@ -87,7 +87,7 @@ def _check_ending():
 
     def look():
         nonlocal still, finished
-        if not game.memory[GAME_MODE] or not game.tall_on:
+        if not game.zero_page[GAME_MODE] or not game.tall_on:
             return
         shows_ground = (game.background()[-BAND - 1] != game.background()[0, 0]).any()
         finished |= not shows_ground and still > 100                # the ground is gone: credits from here on
