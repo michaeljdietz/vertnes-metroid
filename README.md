@@ -15,16 +15,19 @@
 - **Your shots fly farther.** They go on into the added part of the screen instead of vanishing at the old edge.
 - **Corridors that look finished.** Ceilings and floors continue in the style of each area, with its own rock. Lava pits go deeper and open space stays open.
 - **Energy and missiles at the top of the tall screen**, out of the way.
+- **A tall title, ending and credits.** The planet's ground and the stars fill the screen, and the credits scroll over its full height.
 - **The whole game, from the first room to the credits:** Brinstar, Norfair, both hideouts, Tourian and the escape.
 - **It still plays like the original.** Same map, items, secrets, bosses, controls, speed and music. Passwords work as before.
 
-What it is not: no new levels, no easier version, no extra saves. The title, the menus and the ending look as they always did, in the middle of the screen.
+What it is not: no new levels, no easier version, no extra saves. Menus and the password page are on black, as always.
 
 The game is not included. You need your own Metroid file, the US version (`.nes`).
 
 ![Norfair: the lava is a thin strip in the original and deep in the vertical version](docs/screenshots/norfair-lava.png)
 
 ![A shaft in Kraid's hideout](docs/screenshots/kraid-shaft.png)
+
+![The title screen: ground and stars fill the screen](docs/screenshots/title.png)
 
 ![A corridor in Ridley's hideout: ceiling and floor go on](docs/screenshots/ridley-corridor.png)
 
@@ -78,7 +81,7 @@ The tall version runs only on the vertical NES core for RetroArch and RetroPie, 
 ## For developers
 
     make                 # the program
-    make rom             # metroid.nes -> build/metroidv.nes, program CRC D9339AD5
+    make rom             # metroid.nes -> build/metroidv.nes, program CRC 0DD42AB6
     make test            # full test, about 20 minutes on two processors
     make quicktest       # without the doors and the playthrough
     make screenshots     # the pictures in this readme
@@ -88,7 +91,7 @@ Building the program needs only a C compiler. The tests also need the core's sou
 
 | Folder | Contents |
 |---|---|
-| `downloads/` | The ready-made programs, version 1.0.0 |
+| `downloads/` | The ready-made programs, version 1.1.0 |
 | `transformer/` | The program: `metroid.c` reads the original's rooms and map, `rock.c` works out what goes above and below, `convert.c` builds the new game, `main.c` and `find_game.c` deal with files. `runtime.s` is the 6502 code that goes into the game; after changing it, `make runtime` (needs cc65) |
 | `tests/` | `playtest.py` runs everything. `checks/` has one file per check, `harness/` what they share, `core/` the test build of the core |
 | `docs/design.md` | How it works, memory use, core registers |
@@ -97,10 +100,11 @@ Building the program needs only a C compiler. The tests also need the core's sou
 
 - **Rock and rooms:** every strip above and below a screen is worked out a second time by separate code and has to match block for block.
 - **Pictures:** in flights through all corridors and shafts, at doors, in lifts, in boss fights and in a playthrough, the added lines of every picture have to be the ones worked out from the map.
-- **The game itself:** boss fights, escape and ending are played in the original and the vertical game with the same buttons, and the game's state has to stay the same. Title, story, menus and credits have to match dot for dot. The speed has to match, too.
+- **The game itself:** boss fights, escape and ending are played in the original and the vertical game with the same buttons, and the game's state has to stay the same. The original part of title, story, menus and credits has to match as well, except for single star dots in the one picture where a page switches. The speed has to match, too.
+- **Title, ending and credits:** ground and sky have to go on above and below, and the added credit lines have to be the credits.
 - **The playthrough** goes from the title to the credits. Health and missiles are topped up, and Samus is steered and can pass through walls. 9 of the 251 doors are not opened by the door check.
 
-The tests were tested as well: seven faults planted on purpose, such as one wrong tile, a wrong palette or enemies loaded too late, were all caught.
+The tests were tested as well: eight faults planted on purpose, such as one wrong tile, a wrong palette, enemies loaded too late or leftovers under the credits, were all caught.
 
 Last full run, core 3.0.5:
 

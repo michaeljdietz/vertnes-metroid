@@ -7,11 +7,16 @@
 - All of this is worked out by the transformer and stored as strips, 8 tile rows above and below each map screen.
 - Enemies of the rooms just above and below are loaded early and stand still until their room is loaded.
 
+## Title, menus, ending, credits
+- Below the picture its last two tile rows go on, read from video memory for every picture: ground in the title and the ending, black in the menus.
+- Above are ten more stars. They copy tile and palette of ten of the game's own stars, so they twinkle and fade with them.
+- The credits scroll. The rows to come are in video memory in time. The rows that have left at the top get overwritten too early, so each is saved when it leaves.
+
 ## Game file: 256 KB, 16 banks, mapper 1 (MMC1)
 | Bank | Contents |
 |---|---|
 | 0-6 | original |
-| 7 | runtime and tables |
+| 7 | runtime and tables; $B800: title, ending and credits |
 | 8-14 | strips |
 | 15 | original fixed bank with hooks |
 

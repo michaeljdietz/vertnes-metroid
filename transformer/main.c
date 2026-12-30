@@ -24,7 +24,7 @@
 #include "crc32.h"
 #include "find_game.h"
 
-#define VERSION  "1.0.0"
+#define VERSION  "1.1.0"
 #define NEW_NAME "Metroid (Vertical).nes"
 #ifdef _WIN32
 #define FOLDER_ENDS "/\\:"
