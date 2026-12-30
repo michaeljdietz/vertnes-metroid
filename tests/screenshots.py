@@ -5,13 +5,12 @@ Each shows the original and the vertical game at the same spot, on an upright sc
 from typing import NamedTuple
 
 import numpy as np
-from PIL import Image
-
 from harness.config import ORIGINAL_ROM, REPO, VERTICAL_ROM
 from harness.emulator import Button
 from harness.game import Game
 from harness.ram import SAMUS_X
 from harness.rooms import Area
+from PIL import Image
 
 FOLDER = REPO / 'docs' / 'screenshots'
 SCALE, GAP = 2, 16
