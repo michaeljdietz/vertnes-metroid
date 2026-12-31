@@ -65,7 +65,9 @@ class Finale:
 
     def _record(self):
         self.states.append(tuple(self.memory[address] for address in _OBSERVED))
-        if self.memory[GAME_MODE]:
+        # The mode in the vertical game's zero_page belongs to this picture; memory may be one ahead.
+        still_in_play = self.game.is_vertical and self.game.zero_page[GAME_MODE] == 0
+        if self.memory[GAME_MODE] and not still_in_play:
             shown = self.game.picture()[BAND:-BAND]
             self.ending_pictures[len(self.states)] = zlib.compress(shown.tobytes(), 1)
         elif self.game.tall_on:
