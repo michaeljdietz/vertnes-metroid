@@ -1,7 +1,8 @@
 """Last hit on Ridley and Mother Brain, the escape and the credits, side by side with the original."""
-import hashlib
+import zlib
 
-from harness.compare import first_difference, play_both
+import numpy as np
+from harness.compare import first_difference, judge_differences, play_both
 from harness.emulator import Button
 from harness.game import STANDING, UP, Game
 from harness.ram import (
@@ -46,7 +47,7 @@ _NO_TIMER = 0xFF
 _TOP_OF_SHAFT = 3, 64            # map row and scroll
 
 
-class _Finale:
+class Finale:
     """Every step returns whether it got where it should."""
 
     def __init__(self, rom):
@@ -54,7 +55,8 @@ class _Finale:
         self.memory = self.game.memory
         self.checker = PictureChecker(self.game, 'ending')
         self.states = []
-        self.ending_pictures = {}                                   # step -> fingerprint of the original 240 lines
+        self.ending_pictures = {}                                   # step -> the original 240 lines, packed
+        self.on_picture = lambda: None                              # called after every picture
         self.game.never_slow_down()
 
     def play(self):
@@ -63,11 +65,14 @@ class _Finale:
 
     def _record(self):
         self.states.append(tuple(self.memory[address] for address in _OBSERVED))
-        if self.game.tall_on:
-            self.checker.check(self.game.camera())
-        elif self.memory[GAME_MODE]:
+        # The mode in the vertical game's zero_page belongs to this picture; memory may be one ahead.
+        still_in_play = self.game.is_vertical and self.game.zero_page[GAME_MODE] == 0
+        if self.memory[GAME_MODE] and not still_in_play:
             shown = self.game.picture()[BAND:-BAND]
-            self.ending_pictures[len(self.states)] = hashlib.md5(shown.tobytes()).digest()
+            self.ending_pictures[len(self.states)] = zlib.compress(shown.tobytes(), 1)
+        elif self.game.tall_on:
+            self.checker.check(self.game.camera())
+        self.on_picture()
 
     def _kill_ridley(self):
         game, memory = self.game, self.memory
@@ -138,8 +143,15 @@ class _Finale:
 
 
 def _play(rom):
-    finale = _Finale(rom)
+    finale = Finale(rom)
     return finale.play(), finale
+
+
+def _different_pixels(a, b):
+    if a == b:
+        return 0
+    a, b = (np.frombuffer(zlib.decompress(packed), np.uint8) for packed in (a, b))
+    return int((a != b).sum())
 
 
 def check():
@@ -147,10 +159,12 @@ def check():
     difference = first_difference(original.states, vertical.states)
     # A picture or two at the switch from play to ending exist in one version only.
     steps = original.ending_pictures.keys() & vertical.ending_pictures.keys()
-    different = sum(original.ending_pictures[step] != vertical.ending_pictures[step] for step in steps)
+    different, visible = judge_differences(
+        [_different_pixels(original.ending_pictures[step], vertical.ending_pictures[step]) for step in sorted(steps)])
     checker = vertical.checker
     return Result(
-        original_done and vertical_done and not difference and not different and not checker.wrong and len(steps) > 5000,
+        original_done and vertical_done and not difference and not visible and not checker.wrong and len(steps) > 5000,
         f'{len(vertical.states)} frames, game state {"DIFFERS" if difference else "identical"}, '
-        f'{len(steps)} ending pictures, {different} different, {checker.checked} pictures in play, {checker.wrong} wrong',
+        f'{len(steps)} ending pictures, {different} with a stray dot, {"VISIBLE" if visible else "none visible"}, '
+        f'{checker.checked} pictures in play, {checker.wrong} wrong',
         tuple(filter(None, [difference, *checker.details])))

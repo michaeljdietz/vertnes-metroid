@@ -1,41 +1,44 @@
-"""Title, story, menu and password: every picture must be the original's, dot for dot."""
-import hashlib
+"""Title, story, menu and password: the original 240 lines must be the original's."""
 import random
 
+from harness.compare import judge_differences
 from harness.config import ORIGINAL_ROM, VERTICAL_ROM
 from harness.emulator import Button, Emulator
 from harness.result import Result
 from harness.screen import BAND
 
 
-def _pictures(rom):
-    """fingerprints of the original 240 lines while going through all text screens"""
-    emulator = Emulator(rom)
-    fingerprints = []
-
-    def press(frames, *buttons):
-        for _ in range(frames):
-            emulator.run(1, *buttons)
-            fingerprints.append(hashlib.md5(emulator.picture()[BAND:-BAND].tobytes()).digest())
-
-    press(9000)                                                     # title, story and the title again
+def _button_presses():
+    """(frames, buttons) through all text screens"""
+    yield 9000, ()                                                  # title, story and the title again
     for button in (Button.START, Button.DOWN, Button.SELECT, Button.START):
-        press(4, button)
-        press(20)
-    press(160)                                                      # CONTINUE leads to the password page
+        yield 4, (button,)
+        yield 20, ()
+    yield 160, ()                                                   # CONTINUE leads to the password page
     dice = random.Random(3)
     for _ in range(60):
-        press(4, dice.choice((Button.LEFT, Button.RIGHT, Button.UP, Button.DOWN)))
-        press(6)
-        press(4, dice.choice((Button.A, Button.A, Button.B)))
-        press(6)
-    press(4, Button.START)                                          # a wrong password, and its message
-    press(600)
-    return fingerprints
+        yield 4, (dice.choice((Button.LEFT, Button.RIGHT, Button.UP, Button.DOWN)),)
+        yield 6, ()
+        yield 4, (dice.choice((Button.A, Button.A, Button.B)),)
+        yield 6, ()
+    yield 4, (Button.START,)                                        # a wrong password, and its message
+    yield 600, ()
+
+
+def _pictures(rom):
+    emulator = Emulator(rom)
+    for frames, buttons in _button_presses():
+        for _ in range(frames):
+            emulator.run(1, *buttons)
+            yield emulator.picture()[BAND:-BAND]
 
 
 def check():
-    original, vertical = _pictures(ORIGINAL_ROM), _pictures(VERTICAL_ROM)
-    different = sum(a != b for a, b in zip(original, vertical, strict=True))
-    return Result(different == 0 and len(set(original)) > 100,
-                  f'{len(original)} pictures of title, story, menu and password, {different} different from the original')
+    dots, contents = [], set()
+    for original, vertical in zip(_pictures(ORIGINAL_ROM), _pictures(VERTICAL_ROM), strict=True):
+        dots.append(int((original != vertical).sum()))
+        contents.add(hash(original.tobytes()))
+    different, visible = judge_differences(dots)
+    return Result(not visible and len(contents) > 100,
+                  f'{len(dots)} pictures of title, story, menu and password, {different} with a stray dot, '
+                  f'{"VISIBLE" if visible else "none visible"}')

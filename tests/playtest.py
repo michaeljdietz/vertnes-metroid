@@ -12,7 +12,7 @@ from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from typing import NamedTuple
 
-from checks import bosses, doors, ending, flights, lifts, playthrough, pop_in, rock_fill, speed, text_screens
+from checks import bosses, doors, ending, flights, lifts, playthrough, pop_in, rock_fill, scenes, speed, text_screens
 from harness.result import Result
 from harness.rooms import Area
 
@@ -29,6 +29,7 @@ CHECKS = (
     Check('flights: Brinstar, Tourian', flights.check, (Area.BRINSTAR, Area.TOURIAN)),
     Check('flights: Norfair, Kraid, Ridley', flights.check, (Area.NORFAIR, Area.KRAID, Area.RIDLEY)),
     Check('text screens', text_screens.check),
+    Check('title, ending, credits', scenes.check),
     Check('lifts', lifts.check),
     Check('enemies popping in', pop_in.check, (Area.BRINSTAR, Area.NORFAIR, Area.KRAID)),
     Check('speed', speed.check),

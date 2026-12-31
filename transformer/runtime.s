@@ -8,6 +8,7 @@
 NMIStatus   = $1A
 GameMode    = $1D
 MainRoutine = $1E
+TitleRoutine= $1F
 CurrentBank = $23
 SwitchUpr   = $28
 RoomPtrTab  = $3B
@@ -42,6 +43,11 @@ UpdateEnemies   = $F345
 DoOneEnemy2     = $F356
 EnemyShots      = $F93B
 DisplayBar      = $E0C1
+; ---- the console's picture chip -------------------------------------------
+PPUCTRL   = $2000
+PPUSTATUS = $2002
+PPUADDR   = $2006
+PPUDATA   = $2007
 ; ---- vertical core --------------------------------------------------------
 V_CTRL=$4100
 V_PADT=$4105
@@ -157,8 +163,9 @@ NmiHook:
         .segment "BANK7"
 NmiMain:
         lda GameMode
-        bne @native
-        lda MainRoutine
+        beq :+
+        jmp Scene
+:       lda MainRoutine
         cmp #3
         beq @tall
         cmp #5
@@ -198,19 +205,7 @@ NmiMain:
         sta Force
         lda #0
         sta KMode               ; redraw everything
-:       lda #PAD
-        sta V_PADT
-        sta V_PADB
-        lda #0
-        sta V_HUDM
-        lda #240
-        sta V_PFH
-        lda #0
-        sta V_HUDH
-        lda #$0F
-        sta V_BACK
-        lda #$2F                ; on, extra sprites, no flicker, extra rows, sprites as on the console
-        sta V_CTRL
+:       jsr TallViewOn
         jsr View
         inc Tick                ; blocks shot or healed inside the added area
         lda Tick
@@ -254,6 +249,359 @@ NmiMain:
         sta $00,x
         dex
         bpl :-
+        rts
+
+TallViewOn:
+        lda #PAD
+        sta V_PADT
+        sta V_PADB
+        lda #0
+        sta V_HUDM
+        lda #240
+        sta V_PFH
+        lda #0
+        sta V_HUDH
+        lda #$0F
+        sta V_BACK
+        lda #$2F                ; on, extra sprites, no flicker, extra rows, sprites as on the console
+        sta V_CTRL
+        rts
+
+        .segment "SCENES"
+; ===========================================================================
+; title, menus and ending: everything that is not play
+; ===========================================================================
+; Below the picture: its last two tile rows go on. That is ground in the title and the ending, black in
+; the menus. The credits scroll, so there it is the rows to come, which are in video memory already.
+; Above: black, with some more of the scene's stars. In the credits the rows that have just scrolled out.
+; The game reuses their place in video memory a bit too early, so they are kept in SavedRows.
+ENDING    = $1D            ; TitleRoutine from Samus on the planet to THE END
+CREDITS   = 3              ; KMode while the credits scroll
+BLANK     = $FF
+GROUNDROW = 28
+MORESTARS = 10
+LASTROW   = 196           ; last tile row of the credits, counted from the first page
+LASTSTAR  = 63             ; the game keeps its stars in the last sprites
+SavedRows = SQX            ; 8 rows of 32 tiles; the sprite queue is not in use here
+SavedPal  = SQX + $100
+        .assert <SavedRows = 0, error, "SavedRows has to start a page"
+
+Scene:  lda #0
+        sta TallOn
+        sta SQN
+        sta V_CTRL
+        lda PPUMask
+        and #8
+        bne :+
+        sta KMode               ; the picture is off
+        rts
+:       jsr TallViewOn
+        lda #4
+        sta V_CLR               ; no edge column
+        lda #$FF
+        sta EdgeCol
+        lda PPUCtl
+        and #$FB                ; read video memory along the rows
+        sta PPUCTRL
+
+        lda TitleRoutine
+        cmp #ENDING
+        bne @still
+        lda KMode
+        cmp #CREDITS
+        beq @credits
+        lda #GROUNDROW + 1
+        jsr FindRow
+        lda PPUDATA
+        cmp #BLANK
+        beq @credits
+@still: jsr ForgetRows
+        lda #0
+        sta Tmp+1               ; scroll within a tile, above and below
+        sta Tmp+2
+        jsr DrawAbove
+        ldx #0
+:       txa
+        and #1
+        clc
+        adc #GROUNDROW
+        jsr DrawBelow
+        cpx #8
+        bne :-
+        beq @stars              ; always
+
+@credits:
+        lda KMode
+        cmp #CREDITS
+        beq :+
+        jsr ForgetRows
+        lda #CREDITS
+        sta KMode
+:       lda ScrollY             ; the first row above is (scroll + 4) / 8 - 7, as in a shaft
+        clc
+        adc #4
+        pha
+        and #7
+        sta Tmp+1
+        pla
+        jsr RowOnPage
+        cmp K1
+        beq :+
+        sta K1
+        jsr SaveRow
+:       jsr DrawAbove
+        lda ScrollY
+        and #7
+        sta Tmp+2
+        eor #7                  ; K2 = (scroll + 4) / 8, counted on over the pages
+        cmp #4
+        lda K2
+        sbc #0                  ; - 1 in the second half of a tile
+        clc
+        adc #30
+        sta KX                  ; number of the first row below
+        ldx #0
+        lda K2                  ; the screen blinks a few times before the credits start:
+        ora ScrollY             ; show nothing until they move
+        beq @end
+:       stx Tmp
+        txa
+        clc
+        adc KX
+        cmp #LASTROW + 1
+        bcs @end                ; what is there in video memory is an old page
+        lda ScrollY
+        jsr RowOnPage
+        clc
+        adc #30                 ; the rows after the picture
+        adc Tmp
+        cmp #60
+        bcc :+
+        sbc #60
+:       jsr DrawBelow
+        cpx #8
+        bne :--
+        beq @stars              ; always
+@end:   jsr BlankBelow
+        cpx #8
+        bne @end
+
+@stars: sta V_SQ
+        ldx #MORESTARS - 1
+        ldy #(LASTSTAR - MORESTARS + 1) * 4
+:       lda SpriteRAM,y
+        cmp #$EF
+        bcs :+                  ; not shown now
+        lda StarX,x
+        sta V_SQ+1
+        lda StarY,x
+        sta V_SQ+2
+        lda #$FF                ; above the picture
+        sta V_SQ+3
+        lda SpriteRAM+1,y       ; same tile and palette, so they twinkle and fade with the others
+        sta V_SQ+4
+        lda SpriteRAM+2,y
+        sta V_SQ+5
+:       iny
+        iny
+        iny
+        iny
+        dex
+        bpl :--
+        lda PPUCtl              ; reading has moved the scroll position
+        sta PPUCTRL
+        jmp WriteScroll
+
+StarX:  .byte 14, 41, 67, 88, 117, 139, 171, 196, 220, 243
+StarY:  .byte <-19, <-44, <-9, <-31, <-49, <-15, <-38, <-24, <-47, <-11
+
+; A = line of the current page. Returns its tile row, 0-59 over two pages.
+RowOnPage:
+        lsr a
+        lsr a
+        lsr a
+        pha
+        lda PPUCtl
+        and #2
+        beq @first
+        pla
+        clc
+        adc #30
+        cmp #60
+        bcc :+
+        sbc #60
+:       rts
+@first: pla
+        rts
+
+; A = tile row, 0-59. The next read from PPUDATA is its first tile. Tmp+3 = its palette. Keeps X.
+; (All rows here have one palette.)
+FindRow:
+        ldy #$20
+        cmp #30
+        bcc :+
+        sbc #30
+        ldy #$28
+:       sty Tmp+3
+        pha
+        lda PPUCtl
+        and #1
+        asl a
+        asl a
+        ora Tmp+3
+        sta Tmp+3               ; name table
+        bit PPUSTATUS
+        ora #3
+        sta PPUADDR
+        pla
+        pha
+        and #$1C
+        asl a
+        ora #$C0
+        sta PPUADDR             ; attribute byte
+        lda PPUDATA
+        pla
+        pha
+        and #2
+        beq :+
+        lda PPUDATA
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        jmp :++
+:       lda PPUDATA
+:       and #3
+        tay
+        pla
+        pha
+        lsr a
+        lsr a
+        lsr a
+        ora Tmp+3
+        sta PPUADDR
+        pla
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        sta PPUADDR
+        lda PPUDATA             ; the first read is late
+        sty Tmp+3
+        rts
+
+; the band above, from SavedRows, oldest row first
+DrawAbove:
+        lda #0
+        sta V_SEL
+        sta V_FX
+        sta V_X
+        sta V_Y
+        lda Tmp+1
+        sta V_FY
+        ldx K2                  ; its last three bits are the slot of the newest row
+        inx
+        lda #8
+        sta Tmp
+@row:   txa
+        and #7
+        tax
+        lda SavedPal,x
+        sta Tmp+3
+        txa
+        pha
+        lsr a
+        ror a
+        ror a
+        ror a
+        and #$E0
+        tax
+        ldy #32
+:       lda Tmp+3
+        sta V_ATTR
+        lda SavedRows,x
+        sta V_TILE
+        inx
+        dey
+        bne :-
+        pla
+        tax
+        inx
+        dec Tmp
+        bne @row
+        rts
+
+; A = tile row to draw as row X of the band below. X goes on to the next.
+DrawBelow:
+        jsr RowBelow
+        jsr FindRow
+        ldy #32
+:       lda Tmp+3
+        sta V_ATTR
+        lda PPUDATA
+        sta V_TILE
+        dey
+        bne :-
+        inx
+        rts
+
+; the same without a tile
+BlankBelow:
+        jsr RowBelow
+        ldy #32
+        lda #BLANK
+:       sta V_TILE
+        dey
+        bne :-
+        inx
+        rts
+
+; the next tiles go to row X of the band below
+RowBelow:
+        ldy #1
+        sty V_SEL
+        dey
+        sty V_FX
+        sty V_X
+        stx V_Y
+        ldy Tmp+2
+        sty V_FY
+        rts
+
+; keep the tile row A
+SaveRow:
+        jsr FindRow
+        inc K2                  ; number of the newest row
+        lda K2
+        and #7
+        tax
+        lda Tmp+3
+        sta SavedPal,x
+        txa
+        lsr a
+        ror a
+        ror a
+        ror a
+        and #$E0
+        tax
+        ldy #32
+:       lda PPUDATA
+        sta SavedRows,x
+        inx
+        dey
+        bne :-
+        rts
+
+ForgetRows:
+        lda #BLANK
+        sta K1                  ; = -1, no row yet
+        sta K2
+        ldx #0
+        stx KMode
+:       sta SavedRows,x
+        inx
+        bne :-
         rts
 
         .segment "LOW"

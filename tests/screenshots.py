@@ -5,13 +5,12 @@ Each shows the original and the vertical game at the same spot, on an upright sc
 from typing import NamedTuple
 
 import numpy as np
-from PIL import Image
-
 from harness.config import ORIGINAL_ROM, REPO, VERTICAL_ROM
-from harness.emulator import Button
+from harness.emulator import Button, Emulator
 from harness.game import Game
 from harness.ram import SAMUS_X
 from harness.rooms import Area
+from PIL import Image
 
 FOLDER = REPO / 'docs' / 'screenshots'
 SCALE, GAP = 2, 16
@@ -36,6 +35,12 @@ SCENES = (
 )
 
 
+def take_title(rom):
+    emulator = Emulator(rom)
+    emulator.run(500)
+    return emulator.rgb[emulator.picture()]
+
+
 def take(rom, scene):
     game = Game(rom, through_walls=True)
     game.never_slow_down()
@@ -47,14 +52,17 @@ def take(rom, scene):
     return game.rgb[game.picture()]
 
 
+def save_side_by_side(name, original, vertical):
+    gap = np.full((original.shape[0], GAP, 3), 128, np.uint8)
+    both = Image.fromarray(np.hstack([original, gap, vertical]))
+    both.resize((both.width * SCALE, both.height * SCALE), Image.NEAREST).save(FOLDER / f'{name}.png', optimize=True)
+
+
 def main():
     FOLDER.mkdir(parents=True, exist_ok=True)
+    save_side_by_side('title', take_title(ORIGINAL_ROM), take_title(VERTICAL_ROM))
     for scene in SCENES:
-        original, vertical = take(ORIGINAL_ROM, scene), take(VERTICAL_ROM, scene)
-        gap = np.full((original.shape[0], GAP, 3), 128, np.uint8)
-        both = Image.fromarray(np.hstack([original, gap, vertical]))
-        both.resize((both.width * SCALE, both.height * SCALE), Image.NEAREST).save(
-            FOLDER / f'{scene.name}.png', optimize=True)
+        save_side_by_side(scene.name, take(ORIGINAL_ROM, scene), take(VERTICAL_ROM, scene))
 
 
 if __name__ == '__main__':
